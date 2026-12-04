@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>카샤 마작 연습장 (Kasha Mahjong Dojo)</title>
+<style>
+    :root {
+        --bg: #14161f;
+        --panel: #1d2030;
+        --panel-2: #252939;
+        --line: rgba(255, 255, 255, 0.08);
+        --text: #e6e8ef;
+        --muted: #8b90a3;
+        --accent: #8b7cf6;
+        --good: #34d399;
+        --warn: #fbbf24;
+        --bad: #f87171;
+        --tile-bg: #f7f3e8;
+        --tile-edge: #d8d0bb;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        font-size: 14px;
+    }
+    header {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel);
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 600; }
+    header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; padding: 16px 20px; max-width: 1400px; margin: 0 auto; }
+    @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+    section.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+    h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button {
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 7px 12px; cursor: pointer;
+    }
+    button:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.25); }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    input[type=number], input[type=text], textarea {
+        background: #10121a; border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px;
+    }
+    input[type=number] { width: 110px; }
+    input.wide { width: 100%; }
+    .status-line { font-size: 12.5px; min-height: 18px; }
+    textarea { width: 100%; resize: vertical; line-height: 1.5; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-size: 12.5px; }
+    label.inline { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
+
+    .status-row { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 14px; color: var(--muted); }
+    .status-row b { color: var(--text); font-weight: 600; }
+    .banner { padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; font-weight: 600; display: none; }
+    .banner.win { display: block; background: rgba(52, 211, 153, 0.12); color: var(--good); border: 1px solid rgba(52, 211, 153, 0.3); }
+    .banner.end { display: block; background: rgba(251, 191, 36, 0.1); color: var(--warn); border: 1px solid rgba(251, 191, 36, 0.3); }
+
+    /* 패 */
+    .hand { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; min-height: 74px; }
+    .tile {
+        width: 44px; height: 62px; border-radius: 7px; background: var(--tile-bg);
+        border: 1px solid var(--tile-edge); border-bottom-width: 4px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        color: #1f2433; user-select: none; line-height: 1;
+    }
+    .tile .num { font-size: 20px; font-weight: 700; }
+    .tile .suit { font-size: 12px; margin-top: 3px; font-weight: 600; }
+    .tile.honor .num { font-size: 22px; }
+    .tile.m .suit { color: #c2410c; }
+    .tile.p .suit { color: #1d4ed8; }
+    .tile.s .suit { color: #15803d; }
+    .tile.z5 .num { color: #64748b; }
+    .tile.z6 .num { color: #15803d; }
+    .tile.z7 .num { color: #dc2626; }
+    .hand .tile { cursor: pointer; transition: transform 0.08s; }
+    .hand .tile:hover { transform: translateY(-6px); }
+    .hand .tile.drawn { margin-left: 14px; }
+    .hand .tile.best { box-shadow: 0 0 0 2px var(--good); }
+    .tile.small { width: 30px; height: 42px; border-bottom-width: 3px; border-radius: 5px; }
+    .tile.small .num { font-size: 14px; }
+    .tile.small .suit { font-size: 9px; margin-top: 2px; }
+    .river { display: flex; flex-wrap: wrap; gap: 3px; min-height: 46px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 500; }
+    td .mini { display: inline-flex; gap: 2px; flex-wrap: wrap; }
+    .hint-off .hint-only { display: none; }
+
+    .log { max-height: 300px; overflow-y: auto; font-size: 12.5px; }
+    .log-item { padding: 8px 10px; border-radius: 8px; background: var(--panel-2); margin-bottom: 6px; line-height: 1.5; }
+    .log-item .tag { font-weight: 700; margin-right: 6px; }
+    .ok { color: var(--good); }
+    .meh { color: var(--warn); }
+    .ng { color: var(--bad); }
+    .muted { color: var(--muted); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .stack > * + * { margin-top: 10px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; }
+    .stat .v { font-size: 20px; font-weight: 700; }
+    .stat .k { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .toast {
+        position: fixed; bottom: 20px; right: 20px; background: var(--panel-2); border: 1px solid var(--line);
+        padding: 10px 14px; border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+</style>
+</head>
+<body class="hint-off">
+
+<header>
+    <div>
+        <h1>🀄 카샤 마작 연습장</h1>
+        <p>1단계: 혼자 패 만들기(일인 마작) · 오프라인 · 카샤에게 패 목록 텍스트로 질문</p>
+    </div>
+    <div class="controls">
+        <label class="inline">시드 <input type="number" id="seed-input" min="0" step="1"></label>
+        <label class="inline">최대 순
+            <select id="turns-select">
+                <option value="18" selected>18순</option>
+                <option value="24">24순</option>
+                <option value="70">패산 끝까지</option>
+            </select>
+        </label>
+        <button id="new-game-btn" class="primary">새 판</button>
+        <button id="random-seed-btn" title="무작위 시드로 새 판">🎲</button>
+        <label class="inline"><input type="checkbox" id="hint-toggle"> 힌트 보기</label>
+    </div>
+</header>
+
+<main>
+    <div>
+        <section class="card">
+            <div id="banner" class="banner"></div>
+            <div class="status-row">
+                <span>순 <b id="turn-text">-</b></span>
+                <span>남은 패 <b id="wall-text">-</b></span>
+                <span class="hint-only">샹텐 <b id="shanten-text">-</b></span>
+                <span class="muted">패를 클릭하면 버립니다</span>
+            </div>
+            <div id="hand" class="hand"></div>
+            <div class="row" style="margin-top:14px">
+                <button id="tsumo-btn" disabled>쯔모 (화료)</button>
+                <button id="bot-step-btn">봇이 한 수 두기</button>
+                <button id="bot-auto-btn">봇 자동 진행</button>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>버림패</h2>
+            <div id="river" class="river"></div>
+        </section>
+
+        <section class="card hint-only">
+            <h2>버림 후보 분석 (유효패 = 샹텐을 줄이는 패, 남은 장수 기준)</h2>
+            <table>
+                <thead><tr><th>버림</th><th>샹텐</th><th>유효패</th><th>종류</th></tr></thead>
+                <tbody id="analysis-body"></tbody>
+            </table>
+        </section>
+
+        <section class="card">
+            <h2>봇 기준선 통계 (같은 조건으로 봇이 N판을 두었을 때)</h2>
+            <div class="row" style="margin-bottom:12px">
+                <label class="inline">판 수 <input type="number" id="sim-count" value="100" min="10" max="2000" step="10"></label>
+                <button id="sim-btn">통계 내기</button>
+                <span id="sim-status" class="muted"></span>
+            </div>
+            <div class="stat-grid" id="sim-result"></div>
+        </section>
+    </div>
+
+    <aside>
+        <section class="card stack">
+            <h2>⓪ 카샤 앱과 자동 연결</h2>
+            <p class="muted" style="margin:0;font-size:12px">카샤 앱을 켠 뒤 <b>http://127.0.0.1:5000/mahjong</b> 에서 열면 주소를 바꿀 필요가 없습니다.</p>
+            <input type="text" id="api-url" class="wide" spellcheck="false">
+            <label class="inline">카샤 실력
+                <select id="skill-level">
+                    <option value="normal" selected>보통 (좋은 후보 3개 안에서 고름)</option>
+                    <option value="strong">강함 (최선 수만)</option>
+                </select>
+            </label>
+            <div class="row">
+                <button id="ask-kasha-btn" class="primary">카샤에게 묻기</button>
+                <button id="kasha-auto-btn">카샤 자동 대국</button>
+            </div>
+            <label class="inline"><input type="checkbox" id="kasha-continue" checked> 판이 끝나면 다음 시드로 계속</label>
+            <label class="inline"><input type="checkbox" id="opt-react" checked> 카샤가 대국에 반응하기 (위젯에서 말함 · 사람이나 봇이 둘 때도)</label>
+            <label class="inline">수다
+                <select id="chatter-level">
+                    <option value="quiet">조용 (텐파이·화료·유국만)</option>
+                    <option value="normal" selected>보통 (3순에 한 번쯤)</option>
+                    <option value="chatty">수다쟁이 (거의 매 수)</option>
+                </select>
+            </label>
+            <div id="react-status" class="status-line muted"></div>
+            <div id="kasha-status" class="status-line muted"></div>
+            <div class="stat-grid">
+                <div class="stat"><div class="v" id="kasha-games">0</div><div class="k">카샤가 끝낸 판</div></div>
+                <div class="stat"><div class="v" id="kasha-wins">-</div><div class="k">카샤 화료율</div></div>
+            </div>
+        </section>
+
+        <section class="card stack">
+            <h2>① 카샤에게 보낼 질문 (수동)</h2>
+            <div class="row">
+                <label class="inline"><input type="checkbox" id="opt-legend" checked> 표기법 설명</label>
+                <label class="inline"><input type="checkbox" id="opt-spaced" checked> 한 장씩 띄어 쓰기</label>
+                <label class="inline"><input type="checkbox" id="opt-shanten"> 샹텐</label>
+            </div>
+            <div class="row">
+                <label class="inline"><input type="checkbox" id="opt-candidates" checked> 버림 후보 분석표</label>
+                <label class="inline"><input type="checkbox" id="opt-shuffle"> 후보 순서 섞기</label>
+            </div>
+            <textarea id="prompt-box" rows="12" readonly></textarea>
+            <button id="copy-prompt-btn">질문 복사</button>
+        </section>
+
+        <section class="card stack">
+            <h2>② 카샤의 답 붙여넣기</h2>
+            <textarea id="answer-box" rows="3" placeholder='예: "버림: 9s" 또는 "쯔모"'></textarea>
+            <div class="row">
+                <button id="apply-answer-btn" class="primary">답 적용</button>
+                <span id="answer-error" class="ng"></span>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="row" style="justify-content:space-between; margin-bottom:10px">
+                <h2 style="margin:0">③ 카샤 판단 기록</h2>
+                <button id="copy-log-btn">기록 복사</button>
+            </div>
+            <div class="stat-grid" style="margin-bottom:10px">
+                <div class="stat"><div class="v" id="kasha-count">0</div><div class="k">카샤가 둔 수</div></div>
+                <div class="stat"><div class="v" id="kasha-match">-</div><div class="k">최선 수와 일치율</div></div>
+            </div>
+            <div id="log" class="log"></div>
+        </section>
+    </aside>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+// =====================================================================
+// [순수 로직 구간] DOM을 쓰지 않는 계산 코드만 둡니다.
+// test-logic.mjs 가 아래 두 표시 사이만 잘라서 Node로 테스트합니다.
+// 브라우저 콘솔에서는 runSelfTests() 로 같은 테스트를 돌릴 수 있습니다.
+//
+// 패 번호(0~33): 0~8 = 1~9m(만수), 9~17 = 1~9p(통수), 18~26 = 1~9s(삭수),
+//               27~33 = 1~7z(동 남 서 북 백 발 중)
+// =====================================================================
+// @logic-start
+const SUIT_CHARS = ['m', 'p', 's', 'z'];
+const HONOR_NAMES = { ko: ['동', '남', '서', '북', '백', '발', '중'], kanji: ['東', '南', '西', '北', '白', '發', '中'] };
+const YAOCHU = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
+
+function isHonor(i) { return i >= 27; }
+function tileName(i) { return (i % 9 + 1) + SUIT_CHARS[Math.floor(i / 9)]; }
+
+function tileIndex(num, suit) {
+    const s = SUIT_CHARS.indexOf(suit);
+    if (s < 0) return -1;
+    if (num === 0 && s < 3) num = 5;               // 0m/0p/0s = 적5 → 1단계에서는 일반 5로 취급
+    if (s === 3 ? (num < 1 || num > 7) : (num < 1 || num > 9)) return -1;
+    return s * 9 + num - 1;
+}
+
+// "123m456p11z" → [0,1,2, 12,13,14, 27,27]
+function parseHand(str) {
+    const out = [];
+    const re = /([0-9]+)([mpsz])/gi;
+    let m, consumed = '';
+    while ((m = re.exec(str)) !== null) {
+        consumed += m[0];
+        for (const d of m[1]) {
+            const idx = tileIndex(Number(d), m[2].toLowerCase());
+            if (idx < 0) throw new Error(`잘못된 패: ${d}${m[2]}`);
+            out.push(idx);
+        }
+    }
+    if (consumed.length !== str.replace(/\s+/g, '').length) throw new Error(`해석할 수 없는 표기: ${str}`);
+    return out;
+}
+
+// [0,1,2,27,27] → "123m11z" (정렬해서 묶음)
+function handToString(tiles) {
+    const sorted = [...tiles].sort((a, b) => a - b);
+    let out = '';
+    for (let s = 0; s < 4; s++) {
+        const nums = sorted.filter(t => Math.floor(t / 9) === s).map(t => t % 9 + 1);
+        if (nums.length) out += nums.join('') + SUIT_CHARS[s];
+    }
+    return out;
+}
+
+function toCounts(tiles) {
+    const c = new Array(34).fill(0);
+    for (const t of tiles) c[t]++;
+    return c;
+}
+
+// ---------- 샹텐 계산 ----------
+// 샹텐: 텐파이까지 남은 교환 수. 0 = 텐파이, -1 = 화료
+const shantenCache = new Map();
+
+// 일반형 샹텐 = 8 - 2×몸통 - 타쯔(몸통과 합쳐 최대 4) - 머리
+// 속도를 위해 수트(만/통/삭/자)별로 가능한 (몸통, 타쯔, 머리) 조합을 따로 구해 캐시한 뒤 합칩니다.
+// 한 수트는 9칸뿐이라 금방 끝나고, 같은 수트 모양은 다시 계산하지 않습니다.
+const suitMemo = new Map();
+
+// 다른 조합보다 몸통·타쯔가 모두 같거나 적은(=절대 더 좋을 수 없는) 조합은 버림
+function pruneOptions(list) {
+    const uniq = [...new Map(list.map(o => [`${o.m},${o.t},${o.p}`, o])).values()];
+    return uniq.filter(b => !uniq.some(a => a !== b && a.p === b.p && a.m >= b.m && a.t >= b.t));
+}
+
+function suitOptions(counts, start, len, honor) {
+    const a = counts.slice(start, start + len);
+    const key = (honor ? 'z' : 'n') + a.join('');
+    const cached = suitMemo.get(key);
+    if (cached) return cached;
+
+    const found = [];
+    function rec(i, m, t, p) {
+        while (i < len && a[i] === 0) i++;
+        if (i >= len) { found.push({ m, t: Math.min(t, 8), p }); return; }
+        if (a[i] >= 3) { a[i] -= 3; rec(i, m + 1, t, p); a[i] += 3; }                       // 커쯔
+        if (!honor && i <= len - 3 && a[i + 1] && a[i + 2]) {                                 // 슌쯔
+            a[i]--; a[i + 1]--; a[i + 2]--; rec(i, m + 1, t, p); a[i]++; a[i + 1]++; a[i + 2]++;
+        }
+        if (a[i] >= 2) {
+            a[i] -= 2;
+            if (!p) rec(i, m, t, 1);                                                          // 머리
+            rec(i, m, t + 1, p);                                                              // 또이쯔
+            a[i] += 2;
+        }
+        if (!honor && i <= len - 2 && a[i + 1]) { a[i]--; a[i + 1]--; rec(i, m, t + 1, p); a[i]++; a[i + 1]++; } // 양면·변짱
+        if (!honor && i <= len - 3 && a[i + 2]) { a[i]--; a[i + 2]--; rec(i, m, t + 1, p); a[i]++; a[i + 2]++; } // 간짱
+        a[i]--; rec(i, m, t, p); a[i]++;                                                      // 고립패
+    }
+    rec(0, 0, 0, 0);
+    const result = pruneOptions(found);
+    suitMemo.set(key, result);
+    return result;
+}
+
+function shantenNormal(counts) {
+    let acc = [{ m: 0, t: 0, p: 0 }];
+    for (const [start, len, honor] of [[0, 9, false], [9, 9, false], [18, 9, false], [27, 7, true]]) {
+        const opts = suitOptions(counts, start, len, honor);
+        const next = [];
+        for (const x of acc) {
+            for (const y of opts) {
+                if (x.p + y.p > 1) continue;                  // 머리는 하나만
+                next.push({ m: x.m + y.m, t: Math.min(x.t + y.t, 8), p: x.p + y.p });
+            }
+        }
+        acc = pruneOptions(next);
+    }
+    let best = 8;
+    for (const x of acc) {
+        const s = 8 - 2 * x.m - Math.min(x.t, 4 - x.m) - x.p;
+        if (s < best) best = s;
+    }
+    return best;
+}
+
+function shantenChiitoi(c) {
+    let pairs = 0, kinds = 0;
+    for (const n of c) { if (n >= 1) kinds++; if (n >= 2) pairs++; }
+    return 6 - pairs + Math.max(0, 7 - kinds);
+}
+
+function shantenKokushi(c) {
+    let kinds = 0, pair = 0;
+    for (const i of YAOCHU) { if (c[i] >= 1) kinds++; if (c[i] >= 2) pair = 1; }
+    return 13 - kinds - pair;
+}
+
+function calcShanten(counts) {
+    const key = counts.join('');
+    let hit = shantenCache.get(key);
+    if (hit) return hit;
+    const normal = shantenNormal(counts);
+    const chiitoi = shantenChiitoi(counts);
+    const kokushi = shantenKokushi(counts);
+    hit = { normal, chiitoi, kokushi, min: Math.min(normal, chiitoi, kokushi) };
+    if (shantenCache.size > 200000) shantenCache.clear();
+    shantenCache.set(key, hit);
+    return hit;
+}
+
+// ---------- 유효패 ----------
+// counts: 13장 손패, visible: 내 눈에 보이는 패(손패+버림패) 장수
+function getUkeire(counts, visible) {
+    const base = calcShanten(counts).min;
+    const tiles = [];
+    let total = 0;
+    for (let t = 0; t < 34; t++) {
+        const left = 4 - visible[t];
+        if (left <= 0) continue;
+        counts[t]++;
+        const s = calcShanten(counts).min;
+        counts[t]--;
+        if (s < base) { tiles.push({ tile: t, left }); total += left; }
+    }
+    return { shanten: base, tiles, total };
+}
+
+// 14장 손패에서 각 버림 후보 평가 (좋은 순 정렬)
+function analyzeDiscards(counts14, visible) {
+    const results = [];
+    for (let t = 0; t < 34; t++) {
+        if (!counts14[t]) continue;
+        counts14[t]--;
+        const vis = visible.slice(); // 버린 패도 보이는 패이므로 visible은 그대로
+        const uk = getUkeire(counts14, vis);
+        counts14[t]++;
+        results.push({ discard: t, shanten: uk.shanten, ukeire: uk.total, kinds: uk.tiles });
+    }
+    // 샹텐 낮은 순 → 유효패 많은 순 → 자패/노두패 먼저 버림
+    const junk = t => (isHonor(t) ? 0 : (t % 9 === 0 || t % 9 === 8) ? 1 : 2);
+    results.sort((a, b) => a.shanten - b.shanten || b.ukeire - a.ukeire || junk(a.discard) - junk(b.discard) || a.discard - b.discard);
+    return results;
+}
+
+// ---------- 난수 & 셔플 (시드 고정 → 같은 판 재현 가능) ----------
+function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function shuffle(arr, rand) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+
+// ---------- 게임 진행 (일인 마작) ----------
+// 실제 패산 136장 중 왕패 14장을 뺀 122장, 배패 13장 → 최대 70번 쯔모
+function createGame(seed, maxTurns = 18) {
+    const all = [];
+    for (let t = 0; t < 34; t++) for (let k = 0; k < 4; k++) all.push(t);
+    const wall = shuffle(all, mulberry32(seed));
+    const game = {
+        seed, maxTurns: Math.min(maxTurns, 70),
+        wall, wallPos: 13,
+        hand: wall.slice(0, 13).sort((a, b) => a - b),
+        drawn: null, discards: [], turn: 0, status: 'playing'
+    };
+    drawTile(game);
+    return game;
+}
+
+function wallLeft(game) { return 122 - game.wallPos; }
+
+function drawTile(game) {
+    if (game.turn >= game.maxTurns || wallLeft(game) <= 0) {
+        game.status = 'ended';
+        game.drawn = null;
+        return;
+    }
+    game.drawn = game.wall[game.wallPos++];
+    game.turn++;
+}
+
+function fullCounts(game) {
+    const c = toCounts(game.hand);
+    if (game.drawn !== null) c[game.drawn]++;
+    return c;
+}
+
+function visibleCounts(game) {
+    const c = fullCounts(game);
+    for (const t of game.discards) c[t]++;
+    return c;
+}
+
+function canTsumo(game) {
+    return game.status === 'playing' && game.drawn !== null && calcShanten(fullCounts(game)).min === -1;
+}
+
+// 버림 → 다음 쯔모. 성공하면 true
+function discardTile(game, tile) {
+    if (game.status !== 'playing' || game.drawn === null) return false;
+    if (tile === game.drawn) {
+        game.drawn = null;
+    } else {
+        const idx = game.hand.indexOf(tile);
+        if (idx < 0) return false;
+        game.hand.splice(idx, 1);
+        game.hand.push(game.drawn);
+        game.hand.sort((a, b) => a - b);
+        game.drawn = null;
+    }
+    game.discards.push(tile);
+    drawTile(game);
+    return true;
+}
+
+function declareTsumo(game) {
+    if (!canTsumo(game)) return false;
+    game.status = 'win';
+    return true;
+}
+
+// ---------- 기본 봇: 유효패가 가장 많은 버림 선택 ----------
+function botChoose(game) {
+    if (canTsumo(game)) return { type: 'tsumo' };
+    const best = analyzeDiscards(fullCounts(game), visibleCounts(game))[0];
+    return { type: 'discard', tile: best.discard };
+}
+
+function simulateBot(n, startSeed, maxTurns = 18) {
+    let wins = 0, tenpai = 0, winTurnSum = 0, tenpaiTurnSum = 0;
+    for (let k = 0; k < n; k++) {
+        const g = createGame(startSeed + k, maxTurns);
+        let tenpaiAt = null;
+        while (g.status === 'playing') {
+            const act = botChoose(g);
+            if (act.type === 'tsumo') { declareTsumo(g); break; }
+            discardTile(g, act.tile);
+            if (tenpaiAt === null && g.status === 'playing' && calcShanten(toCounts(g.hand)).min === 0) tenpaiAt = g.turn;
+        }
+        if (tenpaiAt !== null || g.status === 'win') { tenpai++; tenpaiTurnSum += tenpaiAt ?? g.turn; }
+        if (g.status === 'win') { wins++; winTurnSum += g.turn; }
+    }
+    return {
+        games: n,
+        winRate: wins / n,
+        tenpaiRate: tenpai / n,
+        avgWinTurn: wins ? winTurnSum / wins : null,
+        avgTenpaiTurn: tenpai ? tenpaiTurnSum / tenpai : null
+    };
+}
+
+// ---------- 카샤 연동: 질문 텍스트 생성 & 답 해석 ----------
+// 한 장씩 띄어 쓰기: "1m 2m 3m 1z(동)" — 토큰이 패 단위로 나뉘어 LLM이 덜 헷갈림
+function spacedTile(t) { return isHonor(t) ? `${tileName(t)}(${HONOR_NAMES.ko[t - 27]})` : tileName(t); }
+function spacedHand(tiles) { return [...tiles].sort((a, b) => a - b).map(spacedTile).join(' '); }
+
+// 버림 후보 분석표 (계산은 프로그램이, 선택은 카샤가)
+function candidateLines(game, { limit = 5, shuffleOrder = false } = {}) {
+    let rows = analyzeDiscards(fullCounts(game), visibleCounts(game)).slice(0, limit);
+    if (shuffleOrder) rows = shuffle(rows, mulberry32(game.seed * 100 + game.turn));   // 같은 판·같은 순이면 같은 순서
+    return rows.map(r => `- ${spacedTile(r.discard)} 버림 → ${r.shanten}샹텐, 유효패 ${r.ukeire}장`);
+}
+
+function buildPrompt(game, opts = {}) {
+    const lines = [];
+    const fmt = opts.spaced ? spacedHand : handToString;
+    lines.push(`[리치마작 일인 연습 ${game.turn}/${game.maxTurns}순]`);
+    lines.push(`손패(13): ${fmt(game.hand)}`);
+    lines.push(`쯔모: ${opts.spaced ? spacedTile(game.drawn) : tileName(game.drawn)}`);
+    lines.push(`버림패: ${game.discards.length ? game.discards.map(opts.spaced ? spacedTile : tileName).join(' ') : '없음'}`);
+    lines.push(`남은 패: ${wallLeft(game)}장`);
+    if (opts.shanten) lines.push(`현재 샹텐(14장 기준): ${calcShanten(fullCounts(game)).min}`);
+    if (opts.candidates) {
+        lines.push(`버림 후보 분석${opts.shuffleOrder ? '(순서 무작위)' : '(위가 좋음)'}: 샹텐은 낮을수록, 유효패는 많을수록 좋음`);
+        lines.push(...candidateLines(game, { shuffleOrder: opts.shuffleOrder }));
+    }
+    if (opts.legend) lines.push('표기: m=만수 p=통수 s=삭수, z=자패(1동 2남 3서 4북 5백 6발 7중)');
+    lines.push('목표: 최대한 빨리 화료(4몸통 1머리 또는 치또이·국사).');
+    lines.push('한 장을 골라 "버림: 9s" 형식으로만 답해. 이미 화료형이면 "쯔모"라고 답해.');
+    return lines.join('\n');
+}
+
+// "버림: 9s", "음... 5m을 버릴게", "쯔모", "tsumo" → 행동
+function parseAction(text) {
+    const s = String(text || '').trim();
+    if (!s) return { ok: false, error: '답이 비어 있습니다.' };
+    if (/쯔모|츠모|tsumo|화료/i.test(s) && !/버림|discard/i.test(s)) return { ok: true, type: 'tsumo' };
+
+    const tokens = [];
+    const re = /([0-9])\s*([mpsz])(?![a-z])/gi;
+    let m;
+    while ((m = re.exec(s)) !== null) tokens.push({ idx: m.index, tile: tileIndex(Number(m[1]), m[2].toLowerCase()) });
+    if (!tokens.length) return { ok: false, error: '패 표기(예: 9s)를 찾지 못했습니다.' };
+
+    const kw = s.search(/버림|버려|discard|打/i);
+    const pick = kw >= 0 ? (tokens.find(t => t.idx > kw) || tokens[tokens.length - 1]) : tokens[0];
+    if (pick.tile < 0) return { ok: false, error: '존재하지 않는 패입니다.' };
+    return { ok: true, type: 'discard', tile: pick.tile };
+}
+
+// ---------- 대국 이벤트 (카샤 반응용) ----------
+// 새 판: 배패가 아주 나쁘거나(5샹텐+) 좋으면(2샹텐-) 한마디
+function startEvent(game) {
+    const s = calcShanten(toCounts(game.hand)).min;
+    return s >= 5 ? 'bad_start' : s <= 2 ? 'good_start' : null;
+}
+
+// 한 수 진행 후 생긴 일 전부: { name, key(꼭 말할 일인지), tile? }
+// prev = { shanten(13장 기준), sinceImprove(샹텐이 안 줄어든 순 수) }, opts.mover = 'kasha' | 'bot' | 'human'
+function allMoveEvents(prev, game, opts = {}) {
+    if (game.status === 'win') {
+        const c = calcShanten(fullCounts(game));
+        if (c.kokushi === -1) return [{ name: 'win_kokushi', key: true }];
+        if (c.chiitoi === -1 && c.normal !== -1) return [{ name: 'win_chiitoi', key: true }];
+        return [{ name: 'win', key: true }];
+    }
+    const s = calcShanten(toCounts(game.hand)).min;
+    if (game.status === 'ended') return [{ name: s === 0 ? 'draw_tenpai' : 'draw_noten', key: true }];
+
+    const events = [];
+    if (prev.shanten > 0 && s === 0) events.push({ name: 'tenpai', key: true });
+    else if (prev.shanten === 0 && s > 0) events.push({ name: 'tenpai_lost', key: true });
+    else if (s < prev.shanten) events.push({ name: 'progress', key: false });
+    else if (s > prev.shanten) events.push({ name: 'regress', key: false });
+    else if (s >= 2 && ((prev.sinceImprove || 0) + 1) % 4 === 0) events.push({ name: 'stuck', key: false });   // 4순째 제자리
+    if (s > 0 && game.turn === game.maxTurns - 2) events.push({ name: 'last_turns', key: false });
+    if (opts.mover === 'kasha' && game.discards.length) {
+        events.push({ name: 'discard', key: false, tile: tileName(game.discards[game.discards.length - 1]) });
+    }
+    return events;
+}
+
+// 예전 테스트·호환용: 꼭 말할 일 이름만
+function moveEvents(prev, game, opts = {}) {
+    return allMoveEvents(prev, game, opts).filter(e => e.key).map(e => e.name);
+}
+
+// 수다 정도: gap = 수다 사이 최소 순 수, discardP = 버림 선언 확률
+const CHATTER_LEVELS = {
+    quiet:  { gap: Infinity, discardP: 0 },     // 핵심(텐파이·화료·유국 등)만
+    normal: { gap: 3, discardP: 0.35 },
+    chatty: { gap: 1, discardP: 0.8 },
+};
+const CHATTER_ORDER = ['regress', 'progress', 'stuck', 'last_turns', 'discard'];
+
+// 이번 수에 실제로 보낼 반응 고르기: 핵심 이벤트가 있으면 그것만, 없으면 수다 최대 1개
+function pickEvents(events, { turn, lastChatterTurn, level = 'normal' }, rand = Math.random) {
+    const key = events.filter(e => e.key);
+    if (key.length) return key;
+    const cfg = CHATTER_LEVELS[level] || CHATTER_LEVELS.normal;
+    if (turn - lastChatterTurn < cfg.gap) return [];
+    for (const name of CHATTER_ORDER) {
+        const e = events.find(x => x.name === name);
+        if (!e) continue;
+        if (name === 'discard' && rand() >= cfg.discardP) continue;
+        return [e];
+    }
+    return [];
+}
+
+// ---------- 자체 테스트 ----------
+function runSelfTests() {
+    const results = [];
+    const check = (name, actual, expected) => {
+        const pass = JSON.stringify(actual) === JSON.stringify(expected);
+        results.push({ name, pass, detail: pass ? '' : `기대 ${JSON.stringify(expected)} / 실제 ${JSON.stringify(actual)}` });
+    };
+    const sh = str => calcShanten(toCounts(parseHand(str))).min;
+    const ukeTiles = str => { const c = toCounts(parseHand(str)); return getUkeire(c, c.slice()).tiles.map(x => tileName(x.tile)); };
+
+    // 표기
+    check('표기: 파싱 후 다시 문자열', handToString(parseHand('321m11z654p')), '123m456p11z');
+    check('표기: 적5(0m)는 5m', handToString(parseHand('0m')), '5m');
+    let threw = false; try { parseHand('8z'); } catch (e) { threw = true; }
+    check('표기: 8z는 오류', threw, true);
+
+    // 샹텐
+    check('샹텐: 일반 화료형 → -1', sh('123456789m11122z'), -1);
+    check('샹텐: 치또이 화료형 → -1', sh('1122m3344p5566s77z'), -1);
+    check('샹텐: 국사 화료형 → -1', sh('19m19p19s12345677z'), -1);
+    check('샹텐: 국사 13면 대기 → 0', sh('19m19p19s1234567z'), 0);
+    check('샹텐: 단기 대기 → 0', sh('123m456p789s1112z'), 0);
+    check('샹텐: 뿔뿔이 흩어진 손 → 6', sh('147m258p369s1234z'), 6);
+    check('샹텐: 1샹텐 (2몸통+양면+또이쯔+머리)', sh('123m45699p78s115z'), 1);
+
+    // 유효패
+    check('유효패: 구련보등 → 1~9m 모두', ukeTiles('1112345678999m'), ['1m', '2m', '3m', '4m', '5m', '6m', '7m', '8m', '9m']);
+    check('유효패: 단기 대기 → 2z만', ukeTiles('123m456p789s1112z'), ['2z']);
+
+    // 버림 분석
+    const h14 = toCounts(parseHand('45m9p123m456p789s11z'));
+    const best = analyzeDiscards(h14, h14.slice())[0];
+    check('버림 분석: 고립패 9p 버림 → 양면 텐파이 (3m 3장 + 6m 4장 = 7장)', [tileName(best.discard), best.shanten, best.ukeire], ['9p', 0, 7]);
+
+    // 게임 진행
+    const g1 = createGame(42), g2 = createGame(42);
+    check('게임: 같은 시드 → 같은 배패', handToString(g1.hand) + g1.drawn, handToString(g2.hand) + g2.drawn);
+    check('게임: 시작 시 13장 + 쯔모 1장', [g1.hand.length, g1.drawn !== null, g1.turn], [13, true, 1]);
+    const before = g1.drawn;
+    discardTile(g1, before);
+    check('게임: 쯔모기리 후 버림패 1장, 2순째', [g1.discards.length, g1.discards[0] === before, g1.turn], [1, true, 2]);
+    check('게임: 없는 패는 버릴 수 없음', discardTile(g1, 33) && !g1.hand.concat(g1.drawn).includes(33), false);
+
+    // 카샤 답 해석
+    const pa = t => { const r = parseAction(t); return r.ok ? (r.type === 'tsumo' ? 'tsumo' : tileName(r.tile)) : 'error'; };
+    check('답 해석: "버림: 9s"', pa('버림: 9s'), '9s');
+    check('답 해석: 문장 속 "5m을 버릴게"', pa('음... 5m을 버릴게'), '5m');
+    check('답 해석: 이유 뒤에 버림', pa('1z는 아깝지만 버림: 7p'), '7p');
+    check('답 해석: "쯔모"', pa('쯔모!'), 'tsumo');
+    check('답 해석: 패 없음 → 오류', pa('잘 모르겠어'), 'error');
+
+    // 질문 형식 (띄어쓰기 / 후보표)
+    const pg = createGame(7);
+    const spaced = buildPrompt(pg, { spaced: true, candidates: true });
+    const handLine = spaced.split('\n').find(l => l.startsWith('손패'));
+    check('질문: 띄어쓰기 손패를 다시 읽으면 같은 13장',
+        handToString(parseHand(handLine.replace(/^손패\(13\):\s*/, '').replace(/\([^)]*\)/g, ''))), handToString(pg.hand));
+    check('질문: 자패는 이름 병기 (예: 1z(동))', /[1-7]z\([동남서북백발중]\)/.test(spaced) || !pg.hand.some(isHonor), true);
+    check('질문: 후보표는 최대 5줄', spaced.split('\n').filter(l => l.startsWith('- ')).length <= 5, true);
+    const top = analyzeDiscards(fullCounts(pg), visibleCounts(pg))[0];
+    check('질문: 후보표 첫 줄 = 최선 수', spaced.split('\n').find(l => l.startsWith('- ')).startsWith(`- ${tileName(top.discard)}`), true);
+    const sh1 = buildPrompt(pg, { candidates: true, shuffleOrder: true }), sh2 = buildPrompt(pg, { candidates: true, shuffleOrder: true });
+    check('질문: 순서 섞기도 같은 판·같은 순이면 항상 같음(재현 가능)', sh1, sh2);
+
+    // 대국 이벤트
+    const ev = (hand, drawn, status = 'playing') => ({ hand: parseHand(hand), drawn: drawn ? parseHand(drawn)[0] : null, status });
+    check('이벤트: 텐파이 도달', moveEvents({ shanten: 1 }, ev('123m456p789s1112z')), ['tenpai']);
+    check('이벤트: 텐파이에서 후퇴', moveEvents({ shanten: 0 }, ev('123m456p789s1135z')), ['tenpai_lost']);
+    check('이벤트: 변화 없으면 조용히', moveEvents({ shanten: 2 }, ev('123m456p78s9s1135z')), []);
+    check('이벤트: 일반 화료', moveEvents({ shanten: 0 }, ev('123m456p789s1112z', '2z', 'win')), ['win']);
+    check('이벤트: 치또이츠 화료', moveEvents({ shanten: 0 }, ev('1122m3344p5566s7z', '7z', 'win')), ['win_chiitoi']);
+    check('이벤트: 국사 화료', moveEvents({ shanten: 0 }, ev('19m19p19s1234567z', '1z', 'win')), ['win_kokushi']);
+    check('이벤트: 유국 텐파이 / 노텐', [moveEvents({ shanten: 0 }, ev('123m456p789s1112z', null, 'ended'))[0],
+        moveEvents({ shanten: 3 }, ev('147m258p369s1234z', null, 'ended'))[0]], ['draw_tenpai', 'draw_noten']);
+    check('이벤트: 나쁜 배패 / 좋은 배패', [startEvent(ev('147m258p369s1234z')), startEvent(ev('123m456p78s9s1135z'))], ['bad_start', 'good_start']);
+
+    // 판 중간 수다
+    // 기준 손패 123m 456p 78s 11z 3z 5z 9p = 2샹텐
+    const names = evs => evs.map(e => e.name + (e.tile ? ':' + e.tile : ''));
+    const mid = (hand, turn = 5) => ({ ...ev(hand), turn, maxTurns: 18, discards: parseHand('1z') });
+    check('수다: 샹텐 감소 → progress', names(allMoveEvents({ shanten: 3 }, mid('123m456p78s1135z9p'))), ['progress']);
+    check('수다: 샹텐 증가 → regress', names(allMoveEvents({ shanten: 1 }, mid('123m456p78s1135z9p'))), ['regress']);
+    check('수다: 4순째 제자리 → stuck', names(allMoveEvents({ shanten: 2, sinceImprove: 3 }, mid('123m456p78s1135z9p'))), ['stuck']);
+    check('수다: 카샤가 둔 수만 버림 선언', [names(allMoveEvents({ shanten: 2 }, mid('123m456p78s1135z9p'), { mover: 'kasha' })),
+        names(allMoveEvents({ shanten: 2 }, mid('123m456p78s1135z9p'), { mover: 'bot' }))], [['discard:1z'], []]);
+    check('수다: 마지막 2순 → last_turns', names(allMoveEvents({ shanten: 2 }, mid('123m456p78s1135z9p', 16))), ['last_turns']);
+    const always = () => 0;
+    check('고르기: 핵심 이벤트가 있으면 수다 없이 그것만',
+        pickEvents([{ name: 'tenpai', key: true }, { name: 'discard', key: false, tile: '1z' }], { turn: 5, lastChatterTurn: 0 }, always).map(e => e.name), ['tenpai']);
+    check('고르기: 보통은 3순 안에 또 수다 안 함',
+        pickEvents([{ name: 'progress', key: false }], { turn: 5, lastChatterTurn: 4, level: 'normal' }, always), []);
+    check('고르기: 조용 모드는 수다 없음',
+        pickEvents([{ name: 'progress', key: false }], { turn: 9, lastChatterTurn: -99, level: 'quiet' }, always), []);
+    check('고르기: 수다가 여러 개면 우선순위 하나만',
+        pickEvents([{ name: 'discard', key: false, tile: '1z' }, { name: 'regress', key: false }], { turn: 9, lastChatterTurn: 0 }, always).map(e => e.name), ['regress']);
+
+    // 봇 통계가 말이 되는 범위인지
+    const st = simulateBot(30, 1000, 18);
+    check('봇: 30판 통계가 0~1 범위', st.winRate >= 0 && st.winRate <= 1 && st.tenpaiRate >= st.winRate, true);
+    return results;
+}
+// @logic-end
+
+// =====================================================================
+// 화면 (UI)
+// =====================================================================
+const $ = id => document.getElementById(id);
+let game = null;
+let autoTimer = null;
+const kashaLog = [];   // { turn, answer, chosen, chosenUkeire, best, bestUkeire, match }
+
+function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function tileEl(t, { small = false, extra = '' } = {}) {
+    const el = document.createElement('div');
+    const suit = SUIT_CHARS[Math.floor(t / 9)];
+    el.className = `tile ${suit} ${isHonor(t) ? 'honor z' + (t - 26) : ''} ${small ? 'small' : ''} ${extra}`;
+    el.title = tileName(t);
+    if (isHonor(t)) {
+        el.innerHTML = `<span class="num">${HONOR_NAMES.kanji[t - 27]}</span>`;
+    } else {
+        el.innerHTML = `<span class="num">${t % 9 + 1}</span><span class="suit">${['萬', '筒', '索'][Math.floor(t / 9)]}</span>`;
+    }
+    return el;
+}
+
+function newGame(seed) {
+    stopAuto();
+    const maxTurns = Number($('turns-select').value);
+    game = createGame(seed, maxTurns);
+    $('seed-input').value = seed;
+    $('answer-box').value = '';
+    $('answer-error').textContent = '';
+    render();
+}
+
+function render() {
+    const playing = game.status === 'playing';
+    $('turn-text').textContent = `${game.turn} / ${game.maxTurns}`;
+    $('wall-text').textContent = `${wallLeft(game)}장`;
+
+    const banner = $('banner');
+    banner.className = 'banner';
+    if (game.status === 'win') { banner.classList.add('win'); banner.textContent = `🎉 ${game.turn}순째 쯔모 화료!`; }
+    else if (game.status === 'ended') {
+        const s = calcShanten(toCounts(game.hand)).min;
+        banner.classList.add('end');
+        banner.textContent = s === 0 ? '유국 — 텐파이로 끝났습니다.' : `유국 — ${s}샹텐으로 끝났습니다.`;
+    }
+
+    // 분석 (힌트)
+    let analysis = [];
+    if (playing && game.drawn !== null) {
+        analysis = analyzeDiscards(fullCounts(game), visibleCounts(game));
+        $('shanten-text').textContent = calcShanten(fullCounts(game)).min;
+    } else {
+        $('shanten-text').textContent = calcShanten(toCounts(game.hand)).min;
+    }
+    const bestTiles = new Set(analysis.filter(a => a.shanten === analysis[0]?.shanten && a.ukeire === analysis[0]?.ukeire).map(a => a.discard));
+    const hintOn = $('hint-toggle').checked;
+
+    // 손패
+    const hand = $('hand');
+    hand.replaceChildren();
+    game.hand.forEach(t => {
+        const el = tileEl(t, { extra: hintOn && bestTiles.has(t) ? 'best' : '' });
+        el.addEventListener('click', () => humanDiscard(t));
+        hand.appendChild(el);
+    });
+    if (game.drawn !== null) {
+        const el = tileEl(game.drawn, { extra: 'drawn ' + (hintOn && bestTiles.has(game.drawn) ? 'best' : '') });
+        el.addEventListener('click', () => humanDiscard(game.drawn));
+        hand.appendChild(el);
+    }
+
+    // 버림패
+    const river = $('river');
+    river.replaceChildren(...game.discards.map(t => tileEl(t, { small: true })));
+
+    // 분석 표
+    const body = $('analysis-body');
+    body.replaceChildren();
+    analysis.slice(0, 8).forEach(a => {
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td'); td1.appendChild(tileEl(a.discard, { small: true }));
+        const td2 = document.createElement('td'); td2.textContent = a.shanten;
+        const td3 = document.createElement('td'); td3.textContent = `${a.ukeire}장`;
+        const td4 = document.createElement('td');
+        const mini = document.createElement('span'); mini.className = 'mini';
+        a.kinds.forEach(k => mini.appendChild(tileEl(k.tile, { small: true })));
+        td4.appendChild(mini);
+        tr.append(td1, td2, td3, td4);
+        body.appendChild(tr);
+    });
+
+    $('tsumo-btn').disabled = !canTsumo(game);
+    $('bot-step-btn').disabled = !playing;
+    $('bot-auto-btn').disabled = !playing;
+    $('apply-answer-btn').disabled = !playing;
+    $('ask-kasha-btn').disabled = !playing || kashaBusy;
+    $('prompt-box').value = playing
+        ? buildPrompt(game, promptOptions())
+        : '(이번 판은 끝났습니다. "새 판"을 눌러 주세요.)';
+    renderLog();
+    emitGameEvents();
+}
+
+// ---------- 대국 이벤트 → 카샤 앱으로 전송 ----------
+let lastSnap = null;
+let lastChatterTurn = -99;
+let lastMover = null;          // 'kasha' | 'bot' | 'human' — 버림 선언은 카샤가 둔 수에만
+const EVENT_NAMES = {
+    good_start: '좋은 배패', bad_start: '나쁜 배패', tenpai: '텐파이', tenpai_lost: '텐파이 후퇴',
+    win: '화료', win_chiitoi: '치또이츠 화료', win_kokushi: '국사무쌍 화료', draw_tenpai: '유국(텐파이)', draw_noten: '유국(노텐)',
+    progress: '패가 붙음', regress: '샹텐 후퇴', stuck: '제자리', last_turns: '막판', discard: '버림 선언'
+};
+
+function emitGameEvents() {
+    const snap = { game, turn: game.turn, status: game.status, shanten: calcShanten(toCounts(game.hand)).min, sinceImprove: 0 };
+    if (!lastSnap || lastSnap.game !== game) {
+        lastChatterTurn = -99;
+        const e = startEvent(game);
+        if (e) sendEvent(e);
+    } else if (lastSnap.turn !== snap.turn || lastSnap.status !== snap.status) {
+        const events = allMoveEvents(lastSnap, game, { mover: lastMover });
+        const picked = pickEvents(events, { turn: game.turn, lastChatterTurn, level: $('chatter-level').value });
+        picked.forEach(e => {
+            if (!e.key) lastChatterTurn = game.turn;
+            sendEvent(e.name, e.tile);
+        });
+        snap.sinceImprove = snap.shanten < lastSnap.shanten ? 0 : (lastSnap.sinceImprove || 0) + 1;
+    } else {
+        snap.sinceImprove = lastSnap.sinceImprove;
+    }
+    lastSnap = snap;
+}
+
+function eventUrl() {
+    const url = $('api-url').value.trim();
+    return /\/api\/mahjong\/?$/.test(url) ? url.replace(/\/api\/mahjong\/?$/, '/api/mahjong/event') : null;
+}
+
+function sendEvent(name, tile) {
+    if (!$('opt-react').checked) return;
+    const url = eventUrl();
+    if (!url) return;
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event: name, tile }) })
+        .then(r => r.json())
+        .then(d => { if (d.text) $('react-status').textContent = `카샤 반응 (${EVENT_NAMES[name] || name}): ${d.text}`; })
+        .catch(() => { /* 카샤 앱이 꺼져 있으면 조용히 넘어감 */ });
+}
+
+function promptOptions() {
+    return {
+        legend: $('opt-legend').checked, spaced: $('opt-spaced').checked, shanten: $('opt-shanten').checked,
+        candidates: $('opt-candidates').checked, shuffleOrder: $('opt-candidates').checked && $('opt-shuffle').checked
+    };
+}
+
+// 기록에 남길 실험 조건 이름 (조건별 일치율 비교용)
+function conditionLabel() {
+    const o = promptOptions();
+    const parts = [`실력:${$('skill-level').selectedOptions[0].text.split(' ')[0]}`,
+        o.candidates ? (o.shuffleOrder ? '후보표(섞음)' : '후보표') : '후보표 없음'];
+    if (o.spaced) parts.push('띄어쓰기');
+    if (o.shanten) parts.push('샹텐');
+    return parts.join('+');
+}
+
+function humanDiscard(t) {
+    lastMover = 'human';
+    if (discardTile(game, t)) render();
+}
+
+function botStep() {
+    if (game.status !== 'playing') return;
+    lastMover = 'bot';
+    const act = botChoose(game);
+    if (act.type === 'tsumo') declareTsumo(game);
+    else discardTile(game, act.tile);
+    render();
+}
+
+function stopAuto() {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    $('bot-auto-btn').textContent = '봇 자동 진행';
+}
+
+function toggleAuto() {
+    if (autoTimer) { stopAuto(); return; }
+    $('bot-auto-btn').textContent = '멈추기';
+    autoTimer = setInterval(() => {
+        if (game.status !== 'playing') { stopAuto(); render(); return; }
+        botStep();
+    }, 350);
+}
+
+// --- 카샤 답 적용: 적용 전에 최선 수와 비교해 기록 ---
+function applyAnswer() {
+    const text = $('answer-box').value;
+    const err = $('answer-error');
+    err.textContent = '';
+    const act = parseAction(text);
+    if (!act.ok) { err.textContent = act.error; return; }
+
+    const turn = game.turn;
+    lastMover = 'kasha';        // 붙여넣기·자동 연결 모두 카샤의 답
+    const analysis = analyzeDiscards(fullCounts(game), visibleCounts(game));
+    const top = analysis[0];
+    const tsumoPossible = canTsumo(game);
+
+    if (act.type === 'tsumo') {
+        if (!tsumoPossible) { err.textContent = '아직 화료형이 아닙니다. (카샤의 오판)'; addLog({ turn, answer: text, chosen: 'tsumo', invalid: true }); return; }
+        declareTsumo(game);
+        addLog({ turn, answer: text, chosen: 'tsumo', match: true });
+    } else {
+        const inHand = game.drawn === act.tile || game.hand.includes(act.tile);
+        if (!inHand) {
+            err.textContent = `${tileName(act.tile)}은(는) 손패에 없습니다.`;
+            addLog({ turn, answer: text, chosen: tileName(act.tile), invalid: true });
+            return;
+        }
+        const mine = analysis.find(a => a.discard === act.tile);
+        const match = !tsumoPossible && mine.shanten === top.shanten && mine.ukeire === top.ukeire;
+        addLog({
+            turn, answer: text, chosen: tileName(act.tile),
+            chosenShanten: mine.shanten, chosenUkeire: mine.ukeire,
+            best: tsumoPossible ? '쯔모' : tileName(top.discard), bestShanten: top.shanten, bestUkeire: top.ukeire,
+            missedTsumo: tsumoPossible, match
+        });
+        discardTile(game, act.tile);
+    }
+    $('answer-box').value = '';
+    render();
+}
+
+function addLog(entry) {
+    entry.seed = game.seed;
+    entry.cond = conditionLabel();
+    kashaLog.push(entry);
+    renderLog();   // 무효 수처럼 판이 진행되지 않는 경우에도 기록은 바로 표시
+}
+
+function renderLog() {
+    const valid = kashaLog.filter(e => !e.invalid);
+    $('kasha-count').textContent = kashaLog.length;
+    $('kasha-match').textContent = valid.length ? `${Math.round(valid.filter(e => e.match).length / valid.length * 100)}%` : '-';
+    const box = $('log');
+    box.replaceChildren(...kashaLog.slice().reverse().map(e => {
+        const div = document.createElement('div');
+        div.className = 'log-item';
+        const tag = document.createElement('span');
+        tag.className = 'tag ' + (e.invalid ? 'ng' : e.match ? 'ok' : 'meh');
+        tag.textContent = e.invalid ? '무효' : e.match ? '최선' : '차선';
+        const body = document.createElement('span');
+        if (e.invalid) body.textContent = `${e.turn}순 · "${e.chosen}" — 둘 수 없는 수`;
+        else if (e.chosen === 'tsumo') body.textContent = `${e.turn}순 · 쯔모 화료 선언`;
+        else body.textContent = `${e.turn}순 · 카샤 ${e.chosen} (${e.chosenShanten}샹텐, 유효패 ${e.chosenUkeire}장)`
+            + (e.match ? '' : ` / 최선 ${e.best}` + (e.missedTsumo ? ' (화료를 놓침)' : ` (${e.bestShanten}샹텐, 유효패 ${e.bestUkeire}장)`));
+        const raw = document.createElement('div');
+        raw.className = 'muted';
+        raw.textContent = `답: ${e.answer.trim().slice(0, 120)}`;
+        div.append(tag, body, raw);
+        return div;
+    }));
+}
+
+function copyLog() {
+    const valid = kashaLog.filter(e => !e.invalid);
+    const pct = list => (list.length ? Math.round(list.filter(e => e.match).length / list.length * 100) : 0);
+    const lines = [`카샤 마작 판단 기록 (${new Date().toLocaleString('ko-KR')})`,
+        `총 ${kashaLog.length}수, 무효 ${kashaLog.length - valid.length}수, 최선 수 일치율 ${pct(valid)}%`, '', '[조건별]'];
+    for (const cond of [...new Set(valid.map(e => e.cond))]) {
+        const list = valid.filter(e => e.cond === cond && e.chosen !== 'tsumo');
+        const worse = list.filter(e => e.chosenShanten > e.bestShanten).length;
+        const honorBest = list.filter(e => e.best.endsWith('z'));
+        lines.push(`- ${cond}: ${list.length}수, 일치율 ${pct(list)}%, 샹텐 후퇴 ${worse}수, ` +
+            `최선이 자패일 때 따른 비율 ${honorBest.length ? Math.round(honorBest.filter(e => e.match).length / honorBest.length * 100) : '-'}%`);
+    }
+    lines.push('');
+    kashaLog.forEach(e => {
+        const head = `[시드 ${e.seed} ${e.turn}순 · ${e.cond}]`;
+        if (e.invalid) lines.push(`${head} 무효: ${e.chosen}`);
+        else if (e.chosen === 'tsumo') lines.push(`${head} 쯔모 화료`);
+        else lines.push(`${head} 카샤 ${e.chosen}(${e.chosenShanten}샹텐 유효 ${e.chosenUkeire}) / 최선 ${e.best}(${e.bestShanten}샹텐 유효 ${e.bestUkeire}) ${e.match ? '일치' : '불일치'}`);
+    });
+    copyText(lines.join('\n'), '기록을 복사했습니다.');
+}
+
+async function copyText(text, msg) {
+    try { await navigator.clipboard.writeText(text); toast(msg); }
+    catch (e) { toast('복사에 실패했습니다. 직접 선택해서 복사해 주세요.'); }
+}
+
+function runSimulation() {
+    const n = Math.max(10, Math.min(2000, Number($('sim-count').value) || 100));
+    const seed = Number($('seed-input').value) || 0;
+    const maxTurns = Number($('turns-select').value);
+    $('sim-status').textContent = '계산 중...';
+    $('sim-btn').disabled = true;
+    setTimeout(() => {
+        const t0 = performance.now();
+        const r = simulateBot(n, seed, maxTurns);
+        const ms = Math.round(performance.now() - t0);
+        const pct = v => `${(v * 100).toFixed(1)}%`;
+        const fmt = v => (v === null ? '-' : `${v.toFixed(1)}순`);
+        $('sim-result').innerHTML = `
+            <div class="stat"><div class="v">${pct(r.winRate)}</div><div class="k">화료율 (${maxTurns}순 이내)</div></div>
+            <div class="stat"><div class="v">${pct(r.tenpaiRate)}</div><div class="k">텐파이 도달률</div></div>
+            <div class="stat"><div class="v">${fmt(r.avgWinTurn)}</div><div class="k">평균 화료 순</div></div>
+            <div class="stat"><div class="v">${fmt(r.avgTenpaiTurn)}</div><div class="k">평균 텐파이 순</div></div>`;
+        $('sim-status').textContent = `시드 ${seed}~${seed + n - 1}, ${n}판 · ${ms}ms`;
+        $('sim-btn').disabled = false;
+    }, 30);
+}
+
+// =====================================================================
+// 카샤 앱(/api/mahjong) 자동 연결
+// =====================================================================
+let kashaBusy = false;
+let kashaAuto = false;
+const kashaGames = { played: 0, wins: 0 };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function defaultApiUrl() {
+    return location.protocol.startsWith('http') ? '/api/mahjong' : 'http://127.0.0.1:5000/api/mahjong';
+}
+
+function setKashaStatus(msg, isError = false) {
+    const el = $('kasha-status');
+    el.textContent = msg;
+    el.className = 'status-line ' + (isError ? 'ng' : 'muted');
+}
+
+function renderKashaGames() {
+    $('kasha-games').textContent = kashaGames.played;
+    $('kasha-wins').textContent = kashaGames.played ? `${Math.round(kashaGames.wins / kashaGames.played * 100)}%` : '-';
+}
+
+// 카샤에게 한 수 묻고 적용. 성공하면 true
+async function askKasha() {
+    if (kashaBusy || game.status !== 'playing') return false;
+    kashaBusy = true;
+    $('ask-kasha-btn').disabled = true;
+    setKashaStatus('카샤가 생각 중...');
+    const before = `${game.turn}|${game.status}`;
+    try {
+        const res = await fetch($('api-url').value.trim(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt: $('prompt-box').value, skill: $('skill-level').value })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.answer) throw new Error(data.error || `HTTP ${res.status}`);
+
+        game.kashaPlayed = true;
+        $('answer-box').value = data.answer;
+        applyAnswer();
+        const moved = `${game.turn}|${game.status}` !== before;
+        const choices = data.choices && data.choices.length > 1 ? ` · 후보 ${data.choices.join(' ')} 중 선택` : '';
+        setKashaStatus(`카샤: ${data.answer} · ${data.seconds}초${choices}${data.constrained ? '' : ' · (손패 제한 없이 답함)'}`, !moved);
+        return moved;
+    } catch (e) {
+        setKashaStatus(`연결 실패: ${e.message} — 카샤 앱이 켜져 있는지, 주소가 맞는지 확인하세요.`, true);
+        return false;
+    } finally {
+        kashaBusy = false;
+        $('ask-kasha-btn').disabled = game.status !== 'playing';
+    }
+}
+
+function countFinishedKashaGame() {
+    if (game.kashaPlayed && !game.kashaCounted && game.status !== 'playing') {
+        game.kashaCounted = true;
+        kashaGames.played++;
+        if (game.status === 'win') kashaGames.wins++;
+        renderKashaGames();
+    }
+}
+
+function stopKashaAuto() {
+    kashaAuto = false;
+    $('kasha-auto-btn').textContent = '카샤 자동 대국';
+}
+
+async function toggleKashaAuto() {
+    if (kashaAuto) { stopKashaAuto(); return; }
+    kashaAuto = true;
+    $('kasha-auto-btn').textContent = '멈추기';
+    while (kashaAuto) {
+        if (game.status !== 'playing') {
+            countFinishedKashaGame();
+            if (!$('kasha-continue').checked) break;
+            newGame(game.seed + 1);
+            await sleep(400);
+            continue;
+        }
+        const ok = await askKasha();
+        if (!ok) break;            // 연결 실패나 둘 수 없는 수 → 멈추고 확인
+        await sleep(150);
+    }
+    countFinishedKashaGame();
+    stopKashaAuto();
+}
+
+function setup() {
+    $('new-game-btn').addEventListener('click', () => newGame(Number($('seed-input').value) || 0));
+    $('random-seed-btn').addEventListener('click', () => newGame(Math.floor(Math.random() * 1000000)));
+    $('turns-select').addEventListener('change', () => newGame(game.seed));
+    $('hint-toggle').addEventListener('change', (e) => { document.body.classList.toggle('hint-off', !e.target.checked); render(); });
+    $('tsumo-btn').addEventListener('click', () => { if (declareTsumo(game)) render(); });
+    $('bot-step-btn').addEventListener('click', botStep);
+    $('bot-auto-btn').addEventListener('click', toggleAuto);
+    $('opt-legend').addEventListener('change', render);
+    $('opt-shanten').addEventListener('change', render);
+    ['opt-spaced', 'opt-candidates', 'opt-shuffle'].forEach(id => $(id).addEventListener('change', render));
+    $('copy-prompt-btn').addEventListener('click', () => copyText($('prompt-box').value, '질문을 복사했습니다. 카샤에게 붙여넣으세요.'));
+    $('apply-answer-btn').addEventListener('click', applyAnswer);
+    $('answer-box').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) applyAnswer(); });
+    $('copy-log-btn').addEventListener('click', copyLog);
+    $('sim-btn').addEventListener('click', runSimulation);
+    $('api-url').value = defaultApiUrl();
+    $('ask-kasha-btn').addEventListener('click', async () => { await askKasha(); countFinishedKashaGame(); });
+    $('kasha-auto-btn').addEventListener('click', toggleKashaAuto);
+    newGame(Math.floor(Math.random() * 1000000));
+}
+
+document.addEventListener('DOMContentLoaded', setup);
+</script>
+</body>
+</html>
