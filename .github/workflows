@@ -1,0 +1,32 @@
+# 코드 올릴 때마다 테스트 자동 실행 (모델·GPU 없이 돌아가는 부분만).
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python:
+    name: 파이썬 로직 (pytest)
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -v
+
+  simulator:
+    name: 마작 시뮬레이터 로직 (node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node tests/test-logic.mjs static/mahjong.html
