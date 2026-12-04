@@ -64,9 +64,9 @@ ChatML 형식을 쓰는 다른 GGUF 모델도 동작합니다. 모델 파일은 
 
 | 파일 | 저장소 포함 | 설명 |
 |---|---|---|
-| `kasha.sql` | ✅ | 테이블 정의와 캐릭터 설정. 매 실행마다 실행되므로 `CREATE TABLE IF NOT EXISTS`, `INSERT OR IGNORE` 형태여야 함 |
-| `chat.example.jsonl` | ✅ | 고정 대사 예시. `chat.jsonl`로 복사해서 사용 |
-| `chat.jsonl`, `kasha.db`, `kasha.log` | ❌ | 개인 대화·기억·로그 (`.gitignore`) |
+| `kasha.sql` | O | 테이블 정의와 캐릭터 설정. 매 실행마다 실행되므로 `CREATE TABLE IF NOT EXISTS`, `INSERT OR IGNORE` 형태여야 함 |
+| `chat.example.jsonl` | O | 고정 대사 예시. `chat.jsonl`로 복사해서 사용 |
+| `chat.jsonl`, `kasha.db`, `kasha.log` | X | 개인 대화·기억·로그 (`.gitignore`) |
 
 ## 실행
 
