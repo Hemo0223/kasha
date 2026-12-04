@@ -1,0 +1,38 @@
+# ===== 개인 데이터 =====
+kasha.db
+kasha.db-journal
+chat.jsonl
+*.log
+*.log.*
+
+# ===== 모델 =====
+*.gguf
+*.bin
+*.safetensors
+models/
+
+# ===== 실행 중 생기는 음성 캐시 =====
+static/tts_*.mp3
+static/tts_*.json
+static/spontaneous_*.mp3
+static/spontaneous_*.json
+
+# ===== 비밀 값 =====
+.env
+.env.*
+
+# ===== 파이썬 / 빌드 =====
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+build/
+dist/
+*.spec.bak
+
+# ===== OS / 편집기 =====
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
