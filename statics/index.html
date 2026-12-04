@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>AI 마스코트 위젯</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #app-widget {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: row;
+            align-items: flex-end;
+            gap: 15px;
+            padding: 15px;
+            background: rgba(30, 41, 59, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+
+        .drag-handle {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.05);
+            cursor: move;
+            border-top-left-radius: 20px;
+            border-top-right-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 2px;
+            z-index: 10;
+        }
+
+        #character-container {
+            width: 50%;
+            height: 100%;
+            flex-shrink: 0;
+            position: relative;
+            cursor: move;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        #kasha-canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            pointer-events: none;
+        }
+
+        .interactive-panel {
+            flex: 1;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            gap: 12px;
+            padding-top: 24px;
+        }
+
+        #speech-bubble {
+            background: #ffffff;
+            color: #1e293b;
+            padding: 14px 16px;
+            border-radius: 16px;
+            border: 2px solid #38bdf8;
+            font-size: 15px;
+            font-weight: 600;
+            line-height: 1.4;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            position: relative;
+            word-break: break-word;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+
+        #speech-bubble::before {
+            content: '';
+            position: absolute;
+            bottom: 20px; left: -12px;
+            border-width: 8px 12px 8px 0;
+            border-style: solid;
+            border-color: transparent #ffffff transparent transparent;
+        }
+
+        .chat-input-container {
+            display: flex; gap: 6px; width: 100%;
+        }
+
+        #chat-input {
+            flex: 1;
+            min-width: 0;
+            padding: 10px 12px;
+            font-size: 14px;
+            border-radius: 10px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: #ffffff;
+            outline: none;
+        }
+
+        #btn-send, #btn-mic {
+            padding: 10px 12px;
+            font-size: 14px; font-weight: bold;
+            cursor: pointer; border: none;
+            border-radius: 10px;
+            background-color: #0284c7; color: white;
+            white-space: nowrap;
+            transition: background-color 0.15s, transform 0.1s;
+        }
+
+        /* 마작 연습장 열기: 입력줄을 건드리지 않도록 위젯 왼쪽 위 모서리에 작게 */
+        #btn-mahjong {
+            position: absolute;
+            top: 2px; left: 12px;
+            z-index: 11;
+            padding: 0 6px;
+            height: 20px;
+            font-size: 13px;
+            line-height: 20px;
+            cursor: pointer; border: none;
+            border-radius: 6px;
+            background: transparent; color: rgba(255, 255, 255, 0.6);
+        }
+        #btn-mahjong:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+
+        #btn-mic {
+            background-color: #334155;
+            padding: 10px 11px;
+        }
+        #btn-mic:hover { background-color: #475569; }
+        #btn-mic.recording {
+            background-color: #ef4444;
+            transform: scale(0.95);
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
+        }
+
+        .resize-handle {
+            position: absolute;
+            right: 4px; bottom: 4px;
+            width: 18px; height: 18px;
+            cursor: se-resize;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 14px;
+            line-height: 1;
+            user-select: none;
+            z-index: 9999;
+        }
+        .resize-handle:hover { color: #38bdf8; }
+    </style>
+</head>
+<body>
+
+    <div id="app-widget">
+        <div class="drag-handle" id="drag-handle">::: DRAG :::</div>
+        <button id="btn-mahjong" title="마작 연습장 열기" onclick="openMahjong()">🀄 마작</button>
+        <div class="resize-handle" id="resize-handle">⇲</div>
+
+        <div id="character-container">
+            <canvas id="kasha-canvas" width="1024" height="1024"></canvas>
+        </div>
+
+        <div class="interactive-panel">
+            <div id="speech-bubble">안녕! 오늘도 마작 한 판?</div>
+            <div class="chat-input-container">
+                <input type="text" id="chat-input" placeholder="메시지 입력..." onkeydown="if(event.key==='Enter') sendChat()">
+                <button id="btn-mic" title="누르고 말하기">말하기</button>
+                <button id="btn-send" onclick="sendChat()">전송</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 립싱크 설정값 (음량은 그 음성의 큰 소리를 1로 본 비율)
+        const LIP_OPEN = 0.12;      // 이보다 크면 입을 벌림 (작을수록 작은 소리에도 열림)
+        const LIP_BIG = 0.60;       // 이보다 크면 크게 벌림
+        const LIP_HOLD_MS = 70;     // 한 입 모양을 유지하는 최소 시간 (떨림 방지)
+        const LIP_OFFSET = 0.0;     // 입이 늦으면 +0.05, 빠르면 -0.05 (초)
+        const USE_VOWELS = true;    // false면 음량만 사용
+        const LIP_FRAME = 0.02;     // 음량을 재는 간격 (초)
+        const MOUTH_SPEED_MS = 160; // 음량을 못 읽을 때의 무작위 입 움직임 간격
+
+        // 캔버스 크기 (반신 원본 1350x1350 비율 1:1)
+        const W = 1024, H = 1024;
+        const S = W / 512;          // 512 기준 움직임 크기 보정
+
+        // 파츠 로드: manifest.json에 적힌 순서(뒤 -> 앞)대로 그림
+        let layers = [];
+        let partsReady = false;
+
+        function loadPart(name) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => {
+                    // 매 프레임 축소하지 않도록 미리 캔버스 크기로 변환
+                    const c = document.createElement('canvas');
+                    c.width = W;
+                    c.height = H;
+                    c.getContext('2d').drawImage(img, 0, 0, W, H);
+                    resolve({ name, canvas: c });
+                };
+                img.onerror = () => reject(new Error('파츠 로드 실패: ' + name));
+                img.src = `/static/parts/${name}.png`;
+            });
+        }
+
+        // 모음용 입 파츠는 manifest.json에 없어도 파일이 있으면 불러옴
+        async function addVowelMouths(loaded) {
+            for (const name of ['mouth_i', 'mouth_o']) {
+                if (loaded.some(layer => layer.name === name)) continue;
+                try {
+                    const after = loaded.findIndex(layer => layer.name === 'mouth');
+                    loaded.splice(after + 1, 0, await loadPart(name));
+                } catch (e) {
+                    console.log(e.message);
+                }
+            }
+            return loaded;
+        }
+        const hasPart = name => layers.some(layer => layer.name === name);
+
+        fetch('/static/parts/manifest.json')
+            .then(res => {
+                if (!res.ok) throw new Error('static/parts/manifest.json 이 없음');
+                return res.json();
+            })
+            .then(names => Promise.all(names.map(loadPart)))
+            .then(addVowelMouths)
+            .then(loaded => { layers = loaded; partsReady = true; })
+            .catch(err => {
+                console.error(err);
+                // 어떤 파일이 문제인지 바로 알 수 있게 말풍선에 표시
+                document.getElementById('speech-bubble').innerText =
+                    '캐릭터 파츠를 불러오지 못했어. (' + err.message.replace('파츠 로드 실패: ', 'static/parts/') +
+                    (err.message.startsWith('파츠 로드 실패') ? '.png 없음' : '') + ')';
+            });
+
+        const mainCanvas = document.getElementById('kasha-canvas');
+
+        // 눈 깜빡임 곡선 + 말하기 상태
+        let blinkAmount = 0.0;
+        let blinkState = 'open';
+        let blinkTimer = 0;
+        let nextBlinkInterval = 3.0;
+
+        let isTalking = false;
+        let mouthShape = 'mouth';   // 'mouth' | 'mouth_open' | 'mouth_open_big'
+        let talkInterval = null;
+
+        // false로 바꾸면 무작위 깜빡임 없이 동작·말 끝에만 깜빡임
+        const AUTO_BLINK = true;
+
+        function updateBlinkPhysics(dt) {
+            blinkTimer += dt;
+
+            if (blinkState === 'open') {
+                blinkAmount = 0;
+                if (AUTO_BLINK && blinkTimer >= nextBlinkInterval) {
+                    blinkState = 'closing';
+                    blinkTimer = 0;
+                }
+            } else if (blinkState === 'closing') {
+                blinkAmount = Math.min(1.0, blinkTimer / 0.065);
+                if (blinkAmount >= 1.0) {
+                    blinkState = 'closed';
+                    blinkTimer = 0;
+                }
+            } else if (blinkState === 'closed') {
+                blinkAmount = 1.0;
+                if (blinkTimer >= 0.045) {
+                    blinkState = 'opening';
+                    blinkTimer = 0;
+                }
+            } else if (blinkState === 'opening') {
+                const progress = Math.min(1.0, blinkTimer / 0.095);
+                blinkAmount = 1.0 - (1.0 - Math.pow(1.0 - progress, 2));
+                if (progress >= 1.0) {
+                    blinkAmount = 0;
+                    blinkState = 'open';
+                    blinkTimer = 0;
+                    nextBlinkInterval = (Math.random() < 0.2) ? 0.12 : (2.5 + Math.random() * 3.5);
+                }
+            }
+        }
+
+        // ===== 파츠 움직임: 늘리지 않고 이동·회전만 함 =====
+        const MOTION = 1.0;          // 전체 움직임 세기 (0이면 정지)
+        const HAIR_SWAY = 1.0;       // 앞머리·옆머리 흔들림 세기
+
+        // 몸(망토, 옷, 팔, 다리, 목)은 고정, 아래 파츠만 머리와 함께 움직임
+        const HEAD_PART = /^(ear_|face|mouth|eye_|brow_|headband|ahoge|halo|hair_side|hair_front)/;
+        const NECK_PIVOT = { x: W * 0.495, y: H * 0.47 };
+        const HAIR_PIVOT = { x: W * 0.495, y: H * 0.14 };   // 정수리 근처
+
+        // 머리카락 파츠별 흔들림: [회전 폭(라디안), 위상]
+        const HAIR_MOTION = {
+            hair_side_L:        [0.006, 0.0],
+            hair_side_R:        [0.006, 0.9],
+            hair_side_front_L:  [0.005, 1.7],
+            hair_side_front_R:  [0.005, 2.4],
+            hair_front_bangs_L: [0.004, 3.1],
+            hair_front_bangs_R: [0.004, 3.8],
+            hair_front_bangs1:  [0.005, 4.5]
+        };
+
+        const ctx = mainCanvas.getContext('2d');
+
+        // ===== AI가 고른 동작 =====
+        // 동작별 지속 시간(초)
+        const ACTIONS = {
+            look_left: 1.8, look_right: 1.8, nod: 1.0, shake: 1.2,
+            tilt: 1.6, blink: 0.2,
+            wink: 0.6, wink_left: 0.6, wink_right: 0.6,
+            smile: 1.8
+        };
+        let act = { name: 'none', start: 0 };
+        let look = 0;                // -1(화면 왼쪽) ~ 1(화면 오른쪽), 부드럽게 따라감
+        let lastLookTime = 0;
+
+        let actionQueue = [];
+let actionRunning = false;
+
+        function doAction(actions) {
+            console.log("[ACTION RECEIVED]", actions);
+            if (!Array.isArray(actions)) {
+                actions = [actions];
+            }
+
+            const validActions = actions.filter(name => ACTIONS[name]);
+
+            actionQueue.push(...validActions);
+
+
+            if (!actionRunning) {
+                runNextAction();
+            }
+        }
+
+        function runNextAction() {
+            if (actionQueue.length === 0) {
+                actionRunning = false;
+                return;
+            }
+
+            actionRunning = true;
+
+            const name = actionQueue.shift();
+            console.log("[ACTION START]", name);
+
+            act = {
+                name,
+                start: performance.now() / 1000
+            };
+
+            if (['blink', 'look_left', 'look_right', 'tilt'].includes(name)) {
+                blinkNow();
+            }
+
+            setTimeout(() => {
+                runNextAction();
+            }, ACTIONS[name] * 1000);
+        }
+
+        function blinkNow() {
+            if (blinkState === 'open') { blinkState = 'closing'; blinkTimer = 0; }
+        }
+
+        function currentPose(t) {
+            const pose = { target: 0, x: 0, y: 0, tilt: 0, closeL: false, closeR: false, smile: false };
+            const p = (t - act.start) / (ACTIONS[act.name] || 1);   // 진행률 0~1
+            if (p < 0 || p >= 1) return pose;
+            const ease = Math.sin(p * Math.PI);                     // 0 -> 1 -> 0
+
+            if (act.name === 'look_left') pose.target = -1;
+            if (act.name === 'look_right') pose.target = 1;
+            if (act.name === 'nod') pose.y = Math.abs(Math.sin(p * Math.PI * 2)) * 7 * S;
+            if (act.name === 'shake') pose.target = Math.sin(p * Math.PI * 4);
+            if (act.name === 'tilt') pose.tilt = ease * 0.07;
+            if (act.name === 'wink' || act.name === 'wink_right') {pose.closeR = true;}
+            if (act.name === 'wink_left') {pose.closeL = true;}
+            if (act.name === 'smile') { pose.smile = true; pose.tilt = ease * 0.03; }
+            return pose;
+        }
+
+        // 고개 돌림 흉내: 파츠마다 다른 거리만큼 이동 (look = 1일 때 512 기준 px)
+        function turnOffset(name) {
+            if (/^eye_._(iris|highlight)/.test(name)) return 7;
+            if (/^(eye_|brow_|mouth)/.test(name)) return 5;
+            if (name.startsWith('hair_front') || name.startsWith('hair_side_front')) return 4;
+            if (name === 'face' || name === 'headband') return 2;
+            if (name.startsWith('ear_')) return -2;
+            if (name === 'hair_back') return -2;
+            return 0;
+        }
+
+
+        function rotateAround(pivot, angle) {
+            ctx.translate(pivot.x, pivot.y);
+            ctx.rotate(angle);
+            ctx.translate(-pivot.x, -pivot.y);
+        }
+
+        function drawCharacter(t) {
+            const blinking = blinkAmount > 0.5;
+            const pose = currentPose(t);
+            look += (pose.target - look) * Math.min(1, (t - lastLookTime) * 9);
+            lastLookTime = t;
+
+            const headX = pose.x + (Math.sin(t * 1.1) * 1.2 + Math.sin(t * 2.3) * 0.4) * S * MOTION;
+            const headY = pose.y + (Math.sin(t * 1.8) * 1.2 + (isTalking ? Math.sin(t * 9.0) * 0.8 : 0)) * S * MOTION;
+            const headTilt = pose.tilt + Math.sin(t * 0.9) * 0.012 * MOTION;
+
+            ctx.clearRect(0, 0, W, H);
+
+            for (const { name, canvas } of layers) {
+                if (name.startsWith('mouth') && name !== mouthShape) continue;
+                if (name.startsWith('eye_')) {
+                    const closed = blinking || (name.startsWith('eye_L') ? pose.closeL : pose.closeR);
+                    const want = pose.smile ? 'smile' : closed ? 'closed' : 'open';
+                    const kind = name.endsWith('_smile') ? 'smile'
+                        : name.endsWith('_closed') ? 'closed' : 'open';
+                    if (kind !== want) continue;
+                }
+
+                ctx.save();
+                if (HEAD_PART.test(name)) {
+                    ctx.translate(headX, headY);
+                    rotateAround(NECK_PIVOT, headTilt);
+                } else if (name === 'hair_back') {
+                    // 뒷머리는 머리를 절반만 따라감
+                    ctx.translate(headX * 0.5, headY * 0.5);
+                    rotateAround(NECK_PIVOT, headTilt * 0.5);
+                }
+
+                ctx.translate(look * turnOffset(name) * S * MOTION, 0);
+
+                const hair = HAIR_MOTION[name];
+                if (hair) {
+                    const [amp, phase] = hair;
+                    rotateAround(HAIR_PIVOT, Math.sin(t * 1.7 + phase) * amp * HAIR_SWAY * MOTION);
+                }
+                if (name === 'halo') {
+                    ctx.translate(0, Math.sin(t * 1.4) * 1.5 * S * MOTION);
+                }
+
+                ctx.drawImage(canvas, 0, 0);
+                ctx.restore();
+            }
+        }
+
+        let lastTime = performance.now();
+
+        function renderLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (partsReady) {
+                updateLipSync(now);
+                updateBlinkPhysics(dt);
+                drawCharacter(now / 1000);
+            }
+            requestAnimationFrame(renderLoop);
+        }
+        requestAnimationFrame(renderLoop);
+
+        // 말하기(입 여닫기 반복) 및 오디오 재생 제어
+        let currentAudio = null;
+
+        // ===== 음량 립싱크 =====
+        let lipSync = null;          // { audio, levels, cues }
+        let lipChangedAt = 0;
+
+        // 음성 파일을 읽어 구간별 음량(0~1)을 계산. 재생 중인 소리에는 손대지 않음
+        async function loadLevels(url) {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('음성 파일 응답 ' + response.status);
+            const decoder = new OfflineAudioContext(1, 1, 44100);
+            const buffer = await decoder.decodeAudioData(await response.arrayBuffer());
+            const samples = buffer.getChannelData(0);
+            const size = Math.round(buffer.sampleRate * LIP_FRAME);
+
+            const levels = [];
+            for (let start = 0; start < samples.length; start += size) {
+                const end = Math.min(start + size, samples.length);
+                let sum = 0;
+                for (let i = start; i < end; i++) sum += samples[i] * samples[i];
+                levels.push(Math.sqrt(sum / (end - start)));
+            }
+            const loud = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * 0.95)];
+            if (!loud) return null;
+            return levels.map(v => Math.min(1, v / loud));
+        }
+
+        // 서버가 음성 파일 옆에 만든 입 모양 시간표 (없으면 음량만 사용)
+        async function loadCues(url) {
+            if (!USE_VOWELS) return null;
+            try {
+                const response = await fetch(url.replace(/\.mp3(?=\?|$)/, '.json'));
+                return response.ok ? await response.json() : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function startLipSync(audio, levels, cues) {
+            if (talkInterval) { clearInterval(talkInterval); talkInterval = null; }
+            lipSync = { audio, levels, cues };
+            lipChangedAt = 0;
+        }
+
+        function updateLipSync(now) {
+            if (!lipSync) return;
+            const time = lipSync.audio.currentTime + LIP_OFFSET;
+            const level = lipSync.levels[Math.floor(time / LIP_FRAME)] || 0;
+            const cue = lipSync.cues && lipSync.cues.find(([start, end]) => time >= start && time < end);
+            const vowel = cue ? cue[2] : 'auto';
+
+            // 음량: 벌릴지·얼마나, 모음: 어떤 모양
+            let shape = level < LIP_BIG ? 'mouth_open' : 'mouth_open_big';
+            if (level < LIP_OPEN || vowel === 'closed') shape = 'mouth';
+            else if (vowel === 'I' && hasPart('mouth_i')) shape = 'mouth_i';
+            else if (vowel === 'O' && hasPart('mouth_o')) shape = 'mouth_o';
+            if (shape !== mouthShape && now - lipChangedAt >= LIP_HOLD_MS) {
+                mouthShape = shape;
+                lipChangedAt = now;
+            }
+        }
+
+        function stopTalking() {
+            if (isTalking) blinkNow();   // 말을 마치면 한 번 깜빡임
+            lipSync = null;
+            isTalking = false;
+            mouthShape = 'mouth';
+            if (talkInterval) {
+                clearInterval(talkInterval);
+                talkInterval = null;
+            }
+        }
+
+        function startTalking(text, fallbackMs = 0) {
+            document.getElementById('speech-bubble').innerText = text;
+            isTalking = true;
+            mouthShape = 'mouth_open';
+
+            if (talkInterval) clearInterval(talkInterval);
+            talkInterval = setInterval(() => {
+                // 닫힘 <-> 벌림을 번갈아, 가끔 크게 벌림
+                mouthShape = mouthShape !== 'mouth' ? 'mouth'
+                    : (Math.random() < 0.3 ? 'mouth_open_big' : 'mouth_open');
+            }, MOUTH_SPEED_MS);
+
+            if (fallbackMs > 0) {
+                setTimeout(stopTalking, fallbackMs);
+            }
+        }
+
+        // 말이 끝나면 완료되는 Promise를 돌려줌
+        function playReplyAudio(replyText, audioUrl) {
+            const fallbackDuration = Math.min(5000, Math.max(1500, replyText.length * 120));
+            stopAudio();
+
+            return new Promise(done => {
+                const finish = () => { stopTalking(); done(); };
+                let usedFallback = false;
+                const fallback = () => {        // 음성이 없거나 재생 실패
+                    if (usedFallback) return;
+                    usedFallback = true;
+                    startTalking(replyText);
+                    setTimeout(finish, fallbackDuration);
+                };
+
+                if (!audioUrl) { fallback(); return; }
+
+                const source = audioUrl + '?t=' + new Date().getTime();
+                const audio = new Audio(source);
+                currentAudio = audio;
+                const levelsReady = loadLevels(source).catch(e => {
+                    console.log("음량 분석 실패, 무작위 입 모양 사용:", e);
+                    return null;
+                });
+                const cuesReady = loadCues(source);
+                audio.onplay = async () => {
+                    startTalking(replyText);
+                    const [levels, cues] = await Promise.all([levelsReady, cuesReady]);
+                    // 분석하는 사이에 끝났거나 다른 음성으로 바뀌었으면 무시
+                    if (levels && currentAudio === audio && !audio.ended && isTalking) {
+                        startLipSync(audio, levels, cues);
+                    }
+                };
+                audio.onended = finish;
+                audio.onpause = () => { if (!audio.ended) done(); };   // 중간에 끊긴 경우
+                audio.onerror = fallback;
+                audio.play().catch(e => { console.log("오디오 재생 실패:", e); fallback(); });
+            });
+        }
+
+        function stopAudio() {
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio = null;
+            }
+            stopTalking();
+        }
+
+        // ===== 행동 -> 말 -> 행동 순서대로 실행 =====
+        const STEP_GAP_MS = 250;      // 단계 사이 쉬는 시간 (밀리초)
+        let sequenceId = 0;
+        let sequenceRunning = false;
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+        function cancelSequence() {
+            sequenceId++;
+            sequenceRunning = false;
+            actionQueue.length = 0;
+            stopAudio();
+        }
+
+        async function performActions(actions) {
+            doAction(actions);
+            while (actionRunning) await sleep(50);    // 동작이 끝날 때까지 대기
+        }
+
+        async function runSteps(data) {
+            cancelSequence();
+            const id = sequenceId;
+            const steps = data.steps || [];
+            sequenceRunning = true;
+
+            for (let i = 0; i < steps.length; i++) {
+                if (i > 0) await sleep(STEP_GAP_MS);
+                if (id !== sequenceId) return;        // 새 요청이 오면 중단
+
+                const step = steps[i];
+                if (step.type === 'action') {
+                    await performActions(step.actions);
+                } else {
+                    if (step.action && step.action.length) doAction(step.action);
+                    await playReplyAudio(step.text, step.audio_url);
+                }
+            }
+            if (id === sequenceId) sequenceRunning = false;
+        }
+
+        // 마작 연습장 열기 (앱 안에서는 새 창, 브라우저로 열었을 때는 새 탭)
+        function openMahjong() {
+            if (window.pywebview && window.pywebview.api && window.pywebview.api.open_mahjong) {
+                window.pywebview.api.open_mahjong();
+            } else {
+                window.open('/mahjong', '_blank');
+            }
+        }
+
+        // 채팅, 음성 인식, 화면 감지, 리사이즈
+        function sendChat() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = "";
+            document.getElementById('speech-bubble').innerText = "생각 중...";
+
+            fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: text })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('speech-bubble').innerText = "오류가 발생했어.";
+                    return;
+                }
+                runSteps(data);
+            });
+        }
+
+        const btnMic = document.getElementById('btn-mic');
+        const bubble = document.getElementById('speech-bubble');
+        let isRecording = false;
+
+        async function startVoiceRecord(e) {
+            if (e) e.preventDefault();
+            if (isRecording) return;
+
+            try {
+                const res = await fetch('/api/record/start', { method: 'POST' });
+                if (!res.ok) return;
+
+                isRecording = true;
+                cancelSequence();
+                btnMic.classList.add('recording');
+                btnMic.innerText = "🔴";
+                bubble.innerText = "듣고 있어.";
+            } catch (err) {
+                console.error("녹음 시작 실패:", err);
+            }
+        }
+
+        async function stopVoiceRecord() {
+            if (!isRecording) return;
+            isRecording = false;
+            btnMic.classList.remove('recording');
+            btnMic.innerText = "말하기";
+            bubble.innerText = "음성 인식 및 생각 중...";
+
+            try {
+                const res = await fetch('/api/record/stop', { method: 'POST' });
+                const data = await res.json();
+
+                if (data.user_text && data.response) {
+                    bubble.innerText = `🗣️ "${data.user_text}"`;
+                    setTimeout(() => {
+                        runSteps(data);
+                    }, 600);
+                } else {
+                    bubble.innerText = "다시 말해줘.";
+                }
+            } catch (err) {
+                console.error("녹음 종료/인식 실패:", err);
+                bubble.innerText = "음성 인식 중 오류가 났어.";
+            }
+        }
+
+        btnMic.addEventListener('pointerdown', startVoiceRecord);
+        window.addEventListener('pointerup', stopVoiceRecord);
+        window.addEventListener('pointercancel', stopVoiceRecord);
+
+        let lastScreenReactionTime = 0;
+        const SCREEN_REACTION_COOLDOWN = 10000;
+
+        setInterval(() => {
+            if (isTalking || isRecording || sequenceRunning) return;
+
+            const now = Date.now();
+            if (now - lastScreenReactionTime < SCREEN_REACTION_COOLDOWN) return;
+
+            fetch('/api/check_screen')
+            .then(res => res.json())
+            .then(data => {
+                if (data.changed && data.response && !sequenceRunning && !isRecording) {
+                    lastScreenReactionTime = Date.now();
+                    playReplyAudio(data.response, data.audio_url);
+                    doAction(data.action);
+                }
+            })
+            .catch(err => console.error("화면 감지 확인 실패:", err));
+        }, 1660);
+
+        // ===== 마작 대국 반응 =====
+        // 시뮬레이터에서 텐파이·화료 등이 생기면 서버 큐에 쌓이고, 여기서 가져가 말함.
+        // 화면 감지(/api/check_screen)와 달리 쿨다운이 없어서 대국 흐름에 맞춰 바로 반응.
+        // 사용자와 대화 중이거나 녹음 중이면 끼어들지 않음 (그동안 쌓인 반응은 서버가 오래된 것부터 버림)
+        const REACTION_POLL_MS = 700;
+        let reactionTalking = false;
+
+        setInterval(() => {
+            if (reactionTalking || isRecording || sequenceRunning) return;
+            fetch('/api/events')
+            .then(res => res.json())
+            .then(data => {
+                const ev = data.event;
+                if (!ev || reactionTalking || isRecording || sequenceRunning) return;
+                reactionTalking = true;
+                lastScreenReactionTime = Date.now();      // 대국 반응 직후 화면 혼잣말이 겹치지 않게
+                if (ev.action && ev.action.length) doAction(ev.action);
+                playReplyAudio(ev.text, ev.audio_url).finally(() => { reactionTalking = false; });
+            })
+            .catch(() => { /* 서버 재시작 중 등은 다음 주기에 다시 시도 */ });
+        }, REACTION_POLL_MS);
+
+        const resizeHandle = document.getElementById('resize-handle');
+        let isResizing = false;
+        let startX = 0, startY = 0, startWidth = 0, startHeight = 0;
+
+        resizeHandle.addEventListener('mousedown', (e) => {
+            isResizing = true;
+            e.stopPropagation();
+            startX = e.screenX;
+            startY = e.screenY;
+            startWidth = window.innerWidth;
+            startHeight = window.innerHeight;
+            document.addEventListener('mousemove', handleResize);
+            document.addEventListener('mouseup', stopResize);
+        });
+
+        function handleResize(e) {
+            if (!isResizing) return;
+            const newWidth = Math.max(380, startWidth + (e.screenX - startX));
+            const newHeight = Math.max(220, startHeight + (e.screenY - startY));
+
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.resize_window(newWidth, newHeight);
+            }
+        }
+
+        function stopResize() {
+            isResizing = false;
+            document.removeEventListener('mousemove', handleResize);
+            document.removeEventListener('mouseup', stopResize);
+        }
+    </script>
+</body>
+</html>
