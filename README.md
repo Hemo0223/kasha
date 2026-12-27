@@ -100,7 +100,7 @@ node tests/test-logic.mjs static/mahjong.html     # 마작 시뮬레이터 로�
 
 ## 캐릭터 이미지
 
-스케치는 개발자가 직접 그렸고, Gemini로 보정·생성했습니다.
+스케치는 개발자가 직접 그렸고, Gemini로 보정/생성했습니다.
 
 ## 만든 사람
 
