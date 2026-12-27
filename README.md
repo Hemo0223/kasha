@@ -6,7 +6,7 @@
 
 ## 실행 환경
 - OS: Windows 11 (MacOS, Linux에서는 테스트 해본 적 없음.)
-- Python: 3.10
+- Python: 3.10.11
 - LLM: Qwen2.5-7B-Instruct-abliterated.Q4_K_M (gguf 파일)
 
 ## 주요 기능
